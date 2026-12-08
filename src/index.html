@@ -51,6 +51,11 @@ body:has(#bar:not([hidden])) #app{height:calc(100% - 58px)}
 .ic{border:0;background:transparent;border-radius:10px;min-width:32px;height:32px;display:grid;place-items:center;color:var(--mute);padding:0 9px;font-size:12.5px;font-weight:500}
 .ic:hover{background:var(--soft);color:var(--ink)}
 #pinBtn{background:var(--grad);color:#fff}
+#sub{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute);background:var(--soft);border-radius:10px;padding:5px 6px 5px 10px;margin-bottom:-4px}
+#sub b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#sub button{border:0;background:transparent;color:var(--mute);font-size:15px;width:26px;height:26px;border-radius:7px}
+#sub button:hover{background:var(--panel);color:var(--ink)}
+.toast .sb{color:var(--ink)}
 #txt{width:100%;border:0;background:transparent;padding:2px 2px;font-size:18px;font-weight:500;letter-spacing:-.015em;resize:none;min-height:56px;max-height:160px;line-height:1.35;outline:none}
 #txt::placeholder{color:var(--mute);opacity:.7}
 .row{display:flex;align-items:center;gap:8px}
@@ -99,6 +104,7 @@ body.bubble #txt{flex:1;max-height:none}
         <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8"><path d="M2 7h10"/></svg>
       </button>
     </header>
+    <div id="sub" hidden><span aria-hidden="true">↳</span><span>Sub-item of</span><b id="subName"></b><button id="subX" title="Stop adding sub-items (Esc)" aria-label="Stop adding sub-items">×</button></div>
     <textarea id="txt" dir="auto" rows="2" placeholder="What's on your mind?" aria-label="New idea or task"></textarea>
     <div id="pills" class="pills" aria-label="Tags"></div>
     <div class="row">
@@ -170,6 +176,16 @@ body.bubble #txt{flex:1;max-height:none}
 #det .meta{font-size:12px;color:var(--mute)}
 #det label{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:500}
 #det label input{width:18px;height:18px;accent-color:var(--acc)}
+#det{max-height:calc(100% - 90px);overflow:auto}
+#det .up{border:0;background:none;padding:0;color:var(--acc);font-weight:500;text-align:start;font-size:13px;cursor:pointer}
+#det .subs{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line);padding-top:10px}
+#det .subs .h{margin:0 0 4px}
+#det .bar{height:4px;border-radius:4px;background:var(--soft);overflow:hidden;margin:0 0 6px}#det .bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+#dSub{border:0;background:var(--soft);border-radius:10px;padding:8px 11px;font-size:13.5px;outline:none;margin-top:4px;width:100%}
+#dSub:focus{box-shadow:0 0 0 2px var(--acc)}
+.rc .ar{color:var(--mute);margin:0 -4px 0 2px}
+#map .leaf.ctx{opacity:.45}
+#map .leaf.kid rect.bg{stroke-dasharray:none}
 #det .acts{display:flex;justify-content:space-between;gap:8px}
 .btn2{border:0;background:var(--soft);border-radius:10px;padding:6px 14px;min-height:34px;font-size:13px;font-weight:500}
 .btn2:hover{filter:brightness(.97)}
@@ -201,6 +217,7 @@ body.bubble #txt{flex:1;max-height:none}
     <span><svg width="12" height="12"><rect x="1.5" y="1.5" width="9" height="9" rx="3" fill="none" stroke="var(--mute)" stroke-width="1.6"/></svg>Open task</span>
     <span><svg width="12" height="12"><rect x="1" y="1" width="10" height="10" rx="3" fill="var(--mute)"/><path d="M3.2 6.2 5.2 8l3.6-4" stroke="var(--panel)" stroke-width="1.6" fill="none"/></svg>Done</span>
     <span>Dotted line: also tagged there</span>
+    <span>Small cards: sub-items</span>
   </div>
   <div id="det" class="glass" hidden></div>
 </section>
@@ -243,6 +260,11 @@ const tagsAll=()=>[...BUILTIN,...custom.slice().sort((a,b)=>a.created-b.created)
 const tagById=id=>tagsAll().find(t=>t.id===id);
 const tagByName=n=>{n=n.toLowerCase().replace(/[\s_-]/g,'');return tagsAll().find(t=>t.name.toLowerCase().replace(/[\s_-]/g,'')===n)};
 const firstTag=it=>(it.tags||[]).find(id=>tagById(id));
+const rootOf=it=>{let r=it,g=0;while(r.parent&&items.has(r.parent)&&g++<8)r=items.get(r.parent);return r};
+const kidsOf=id=>[...items.values()].filter(i=>i.parent===id).sort((a,b)=>a.created-b.created);
+const groupTag=it=>firstTag(rootOf(it));
+const isKid=it=>!!(it.parent&&items.has(it.parent));
+const shortTxt=(t,n)=>{t=t.replace(/\s+/g,' ');return t.length>n?t.slice(0,n-1)+'…':t};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const $=id=>document.getElementById(id);
@@ -289,11 +311,14 @@ $('sync').textContent='Connecting…';
 
 /* ---------- capture ---------- */
 const txt=$('txt');
-const sel=new Set();let kindPick=null,sug=null,addingTag=false;
+const sel=new Set();let kindPick=null,sug=null,addingTag=false,subOf=null;
 const HASH=/#([\p{L}\p{N}_-]+)/gu;
 const words=t=>(t.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]);
 const TASKRX=/^(todo|to do|fix|call|buy|send|finish|write|reply|book|pay|email|review|check|update|deploy|submit|renew|clean|order|schedule|prepare|ask|follow up|remind|lazem|لازم|اتصل|اشتري|ادفع|ابعت|راجع|خلص)(?=[\s.,:!؟]|$)|\b(need to|have to|must|todo|deadline|tomorrow|today|by (mon|tue|wed|thu|fri|sat|sun)\w*)\b/i;
-const autoKind=t=>TASKRX.test(t.trim())?'task':'idea';
+const PFX=/^\s*(idea|task|فكرة|مهمة)\s*[:：\-–]\s*/i;
+const pfxKind=t=>{const m=t.match(PFX);return m?(/^(task|مهمة)$/i.test(m[1])?'task':'idea'):null};
+const stripPfx=t=>t.replace(PFX,'');
+const autoKind=t=>pfxKind(t)||(TASKRX.test(t.trim())?'task':'idea');
 function suggest(text){
   const ws=words(text.replace(HASH,''));if(!ws.length)return null;
   const set=new Set(ws),score={};
@@ -308,14 +333,25 @@ function suggest(text){
   return best;
 }
 function hashTags(text){const out=[];for(const m of text.matchAll(HASH)){const t=tagByName(m[1]);if(t)out.push(t.id)}return out}
+function setSub(id){
+  const p=id&&items.get(id);subOf=p?rootOf(p).id:null;
+  $('sub').hidden=!subOf;
+  if(subOf)$('subName').textContent=shortTxt(items.get(subOf).text,40);
+  txt.placeholder=subOf?'Add a sub-task or sub-idea…':"What's on your mind?";
+  kindPick=null;refreshCap();txt.focus();
+}
+const subKind=t=>{const p=subOf&&items.get(subOf);return pfxKind(t)||(p&&p.kind==='task'?'task':autoKind(t))};
 function refreshCap(){
   const t=txt.value;
+  if(subOf&&!items.has(subOf)){subOf=null;$('sub').hidden=true}
   $('save').disabled=!t.trim();
-  sug=sel.size||hashTags(t).length?null:suggest(t);
-  const k=kindPick||autoKind(t);
+  $('pills').hidden=!!subOf;
+  sug=subOf||sel.size||hashTags(t).length?null:suggest(t);
+  const k=kindPick||(subOf?subKind(t):autoKind(t));
   document.querySelectorAll('#kind button').forEach(b=>{b.classList.toggle('on',b.dataset.k===k);b.classList.toggle('auto',!kindPick&&b.dataset.k===k&&!!t.trim())});
   const hs=new Set(hashTags(t));
   const newHash=[...t.matchAll(HASH)].map(m=>m[1]).filter(n=>!tagByName(n));
+  if(subOf){$('hint').textContent=t.trim()?'Sub-'+k:'Esc to stop';return}
   $('hint').textContent=newHash.length?'New tag: #'+newHash.join(' #'):sug?'Looks like '+tagById(sug).name:(t.trim()?(kindPick?'':'Auto-detected: '+k):'#tag files it');
   $('pills').innerHTML=tagsAll().map(tg=>`<button class="pill${sel.has(tg.id)||hs.has(tg.id)?' on':''}${sug===tg.id?' sug':''}" data-t="${esc(tg.id)}" style="--c:${esc(tg.color)}"><i></i>${esc(tg.name)}</button>`).join('')
    +(addingTag?`<span class="pill add"><input id="newTag" maxlength="24" placeholder="Tag name" aria-label="New tag name"></span>`:`<button class="pill add" id="addTag">+ Tag</button>`);
@@ -329,28 +365,43 @@ $('pills').onclick=e=>{
 };
 $('kind').onclick=e=>{const b=e.target.closest('button');if(!b)return;kindPick=kindPick===b.dataset.k?null:b.dataset.k;refreshCap();txt.focus()};
 let capT;txt.oninput=()=>{clearTimeout(capT);capT=setTimeout(refreshCap,90)};
-txt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();save()}};
+txt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();save()}else if(e.key==='Escape'&&subOf){e.preventDefault();e.stopPropagation();setSub(null)}};
+$('subX').onclick=()=>setSub(null);
 $('save').onclick=save;
 function save(){
   let text=txt.value.trim();if(!text)return;
+  const par=subOf&&items.get(subOf);
+  if(par){
+    const kd0=kindPick||subKind(text);text=stripPfx(text)||text;
+    const it={id:nid(),text,kind:kd0,tags:[...(par.tags||[])],parent:par.id,done:false,created:Date.now()};
+    items.set(it.id,it);saveItem(it);txt.value='';kindPick=null;
+    const kids=kidsOf(par.id);
+    $('toast').innerHTML=`Added sub-${it.kind} under <b>${esc(shortTxt(par.text,32))}</b> (${kids.length}) <button data-undo="${esc(it.id)}">Undo</button>`;
+    clearTimeout(save.t);save.t=setTimeout(()=>$('toast').textContent='',6000);
+    refreshCap();render();txt.focus();return;
+  }
   const ids=new Set(sel);
   for(const m of text.matchAll(HASH)){const t=tagByName(m[1])||makeTag(m[1]);ids.add(t.id)}
   const clean=text.replace(HASH,'').replace(/[ \t]{2,}/g,' ').trim();
   if(clean)text=clean;
   if(!ids.size&&sug)ids.add(sug);
-  const it={id:nid(),text,kind:kindPick||autoKind(text),tags:[...ids],done:false,created:Date.now()};
+  const kd1=kindPick||autoKind(text);text=stripPfx(text)||text;
+  const it={id:nid(),text,kind:kd1,tags:[...ids],done:false,created:Date.now()};
   items.set(it.id,it);saveItem(it);
   txt.value='';sel.clear();kindPick=null;sug=null;
   const names=it.tags.map(id=>tagById(id)?.name).filter(Boolean);
-  $('toast').innerHTML=`Saved ${it.kind} to <b>${esc(names.join(', ')||'Unsorted')}</b> <button data-undo="${esc(it.id)}">Undo</button>`;
+  $('toast').innerHTML=`Saved ${it.kind} to <b>${esc(names.join(', ')||'Unsorted')}</b> <button class="sb" data-sub="${esc(it.id)}">+ Sub-item</button><button data-undo="${esc(it.id)}">Undo</button>`;
   clearTimeout(save.t);save.t=setTimeout(()=>$('toast').textContent='',6000);
   refreshCap();render();txt.focus();
 }
-$('toast').onclick=e=>{const b=e.target.closest('[data-undo]');if(b){delItem(b.dataset.undo);$('toast').textContent='Removed.';render()}};
+function removeItem(id){for(const k of kidsOf(id))removeItem(k.id);delItem(id)}
+$('toast').onclick=e=>{
+  const s2=e.target.closest('[data-sub]');if(s2){setSub(s2.dataset.sub);$('toast').textContent='';return}
+  const b=e.target.closest('[data-undo]');if(b){removeItem(b.dataset.undo);$('toast').textContent='Removed.';refreshCap();render()}};
 
 /* ---------- side lists ---------- */
 let show='all',spanDays=0,focusTag=null,query='',openId=null;
-function counts(){const c={};for(const it of items.values()){const f=firstTag(it)||'none';c[f]=(c[f]||0)+1}return c}
+function counts(){const c={};for(const it of items.values()){const f=groupTag(it)||'none';c[f]=(c[f]||0)+1}return c}
 function renderSide(){
   const c=counts();
   const rows=tagsAll().map(t=>({...t,n:c[t.id]||0}));
@@ -359,7 +410,7 @@ function renderSide(){
   const list=[...items.values()].sort((a,b)=>b.created-a.created).slice(0,8);
   const open=[...items.values()].filter(i=>i.kind==='task'&&!i.done).length;
   $('openCount').textContent=open?open+' open task'+(open>1?'s':''):'';
-  $('rcList').innerHTML=list.length?list.map(it=>{const t=tagById(firstTag(it));return`<div class="rc${it.done?' done':''}" data-id="${esc(it.id)}">${it.kind==='task'?`<input type="checkbox" ${it.done?'checked':''} aria-label="Done">`:`<span class="dot" style="background:${esc(t?.color||'#8c857c')}"></span>`}<p dir="auto">${esc(it.text)}</p><small>${ago(it.created)}</small></div>`}).join(''):'<p class="empty">Nothing yet. Type above and press Enter.</p>';
+  $('rcList').innerHTML=list.length?list.map(it=>{const t=tagById(groupTag(it));return`<div class="rc${it.done?' done':''}" data-id="${esc(it.id)}">${isKid(it)?'<span class="ar" title="Sub-item">↳</span>':''}${it.kind==='task'?`<input type="checkbox" ${it.done?'checked':''} aria-label="Done">`:`<span class="dot" style="background:${esc(t?.color||'#8c857c')}"></span>`}<p dir="auto">${esc(it.text)}</p><small>${ago(it.created)}</small></div>`}).join(''):'<p class="empty">Nothing yet. Type above and press Enter.</p>';
 }
 const ago=ms=>{const m=(Date.now()-ms)/6e4;return m<1?'now':m<60?Math.floor(m)+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'};
 $('lgList').onclick=e=>{
@@ -377,14 +428,17 @@ function toggleDone(it){it.done=!it.done;it.doneAt=it.done?Date.now():null;saveI
 const svg=$('map'),world=$('world');let view={x:0,y:0,k:1},needFit=true;
 function filtered(){
   const q=query.toLowerCase(),since=spanDays?Date.now()-spanDays*864e5:0;
-  return[...items.values()].filter(it=>{
+  const m=[...items.values()].filter(it=>{
     if(since&&it.created<since)return false;
     if(show==='idea'&&it.kind!=='idea')return false;
     if(show==='open'&&(it.kind!=='task'||it.done))return false;
     if(show==='done'&&!(it.kind==='task'&&it.done))return false;
     if(q&&!it.text.toLowerCase().includes(q))return false;
-    if(focusTag&&(firstTag(it)||'none')!==focusTag)return false;
-    return true}).sort((a,b)=>a.created-b.created);
+    if(focusTag&&(groupTag(it)||'none')!==focusTag)return false;
+    return true});
+  const ids=new Set(m.map(i=>i.id));
+  for(const it of [...m]){const r=rootOf(it);if(r!==it&&!ids.has(r.id)){ids.add(r.id);m.push({...r,_ctx:true})}}
+  return m.sort((a,b)=>a.created-b.created);
 }
 const P=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r];
 function drawMap(){
@@ -393,37 +447,51 @@ function drawMap(){
   const open=all.filter(i=>i.kind==='task'&&!i.done).length,done=all.filter(i=>i.kind==='task'&&i.done).length;
   $('stats').textContent=`${all.filter(i=>i.kind==='idea').length} ideas · ${open} open · ${done} done`;
   const groups=tagsAll().map(t=>({t,its:[]}));const none={t:{id:'none',name:'Unsorted',color:'#8c857c'},its:[]};
-  for(const it of list){const f=firstTag(it);(f?groups.find(g=>g.t.id===f):none).its.push(it)}
+  const kidMap={};
+  for(const it of list){if(isKid(it)){(kidMap[it.parent]=kidMap[it.parent]||[]).push(it);continue}const f=firstTag(it);(f?groups.find(g=>g.t.id===f):none).its.push(it)}
+  const wOf=it=>1+(kidMap[it.id]||[]).length*1.1;
+  for(const g of[...groups,none]){g.w=g.its.reduce((s,it)=>s+wOf(it),0);g.n=g.its.reduce((s,it)=>s+1+(kidMap[it.id]||[]).filter(k=>!k._ctx).length-(it._ctx?1:0),0)}
   let G=groups.filter(g=>g.its.length||(!focusTag&&!query&&show==='all'&&!spanDays));
   if(none.its.length)G.push(none);
   if(focusTag)G=G.filter(g=>g.t.id===focusTag);
   $('mapEmpty').hidden=!!list.length;
   $('mapEmpty').textContent=items.size?'Nothing matches these filters.':'Your map grows here. Drop an idea, pick a tag, and it branches out.';
-  const total=G.reduce((s,g)=>s+Math.max(1,g.its.length)+.8,0)||1;
+  const total=G.reduce((s,g)=>s+Math.max(1,g.w)+.8,0)||1;
   const R1=Math.max(150,90+G.length*18);
   let a0=-Math.PI/2,out=[],links=[],tagPos={};
   for(const g of G){
-    const span=(Math.max(1,g.its.length)+.8)/total*Math.PI*2,mid=a0+span/2;
+    const span=(Math.max(1,g.w)+.8)/total*Math.PI*2,mid=a0+span/2;
     const[tx,ty]=G.length===1?[0,-R1]:P(mid,R1);tagPos[g.t.id]=[tx,ty];
     links.push(`<path class="ln main" stroke="${esc(g.t.color)}" d="M0 0 Q${P(mid,R1*.5).join(' ')} ${tx} ${ty}"/>`);
-    const n=g.its.length,R2=R1+150,lanes=Math.max(1,Math.min(4,Math.ceil(n*30/(span*R2*.9))));
+    const n=g.its.length,W=g.w||1,R2=R1+150,lanes=Math.max(1,Math.min(4,Math.ceil(W*30/(span*R2*.9))));
+    let cum=0;
     g.its.forEach((it,j)=>{
-      const a=G.length===1?(-Math.PI/2-Math.PI*.85+(j+.5)/n*Math.PI*1.7):a0+span*(j+.5)/n;
+      const wi=wOf(it),frac=(cum+wi/2)/W,slot=(G.length===1?Math.PI*1.7:span)*wi/W;cum+=wi;
+      const a=G.length===1?(-Math.PI/2-Math.PI*.85+frac*Math.PI*1.7):a0+span*frac;
       const r=R2+(j%lanes)*120;const[x,y]=P(a,r);
       links.push(`<path class="ln" stroke="${esc(g.t.color)}" d="M${tx} ${ty} Q${P(a,(R1+r)/2).join(' ')} ${x} ${y}"/>`);
-      for(const other of it.tags||[])if(other!==g.t.id&&tagById(other))links.push({x,y,o:other});
-      const label=it.text.replace(/\s+/g,' '),short=label.length>30?label.slice(0,29)+'…':label;
-      const w=Math.min(250,short.length*7+32),right=Math.cos(a)>=-0.15,bx=right?-11:-w+11;
+      if(!it._ctx)for(const other of it.tags||[])if(other!==g.t.id&&tagById(other))links.push({x,y,o:other});
+      const kids=kidMap[it.id]||[],allK=kidsOf(it.id),kt=allK.filter(k=>k.kind==='task'),kd=kt.filter(k=>k.done).length;
+      const prog=kt.length?`  ${kd}/${kt.length}`:'';
+      const short=shortTxt(it.text,30);
+      const w=Math.min(250,short.length*7+32)+(prog?prog.length*7:0),right=Math.cos(a)>=-0.15,bx=right?-11:-w+11;
       const c=esc(g.t.color);
+      const sy=Math.sin(a)<-0.25?-1:1,dx=right?26:-26;
+      kids.forEach((k,i)=>{
+        const kx=x+dx,ky=y+sy*32*(i+1),ks=shortTxt(k.text,24),kw=Math.min(200,ks.length*6.5+30),kr=right,kbx=kr?-10:-kw+10;
+        const km=k.kind==='idea'?`<circle r="4" fill="${c}"/>`:k.done?`<rect x="-5" y="-5" width="10" height="10" rx="2.5" fill="${c}"/><path d="M-2.5 0 -0.6 2 2.8-2.2" stroke="#fff" stroke-width="1.6" fill="none"/>`:`<rect x="-4.5" y="-4.5" width="9" height="9" rx="2.5" fill="none" stroke="${c}" stroke-width="1.6"/>`;
+        links.push(`<path class="ln" stroke="${c}" d="M${x} ${y} V${ky} H${kx}"/>`);
+        out.push(`<g class="leaf kid${k.done?' done':''}${k._ctx?' ctx':''}${openId===k.id?' sel':''}" data-id="${esc(k.id)}" style="--c:${c}" transform="translate(${kx.toFixed(1)} ${ky.toFixed(1)})"><title>${esc(k.text)}</title><rect class="bg" x="${kbx}" y="-13" width="${kw}" height="26" rx="9"/>${km}<text x="${kr?kbx+19:kbx+kw-19}" y="4" font-size="12" text-anchor="${kr?'start':'end'}">${esc(ks)}</text></g>`);
+      });
       const mark=it.kind==='idea'?`<circle r="5" fill="${c}"/>`:it.done?`<rect x="-6" y="-6" width="12" height="12" rx="3" fill="${c}"/><path d="M-3 0 -0.8 2.4 3.4-2.6" stroke="#fff" stroke-width="1.8" fill="none"/>`:`<rect x="-5" y="-5" width="10" height="10" rx="3" fill="none" stroke="${c}" stroke-width="1.8"/>`;
-      out.push(`<g class="leaf${it.done?' done':''}${openId===it.id?' sel':''}" data-id="${esc(it.id)}" style="--c:${c}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${esc(it.text)}</title><rect class="bg" x="${bx}" y="-15" width="${w}" height="30" rx="10"/>${mark}<text x="${right?bx+22:bx+w-22}" y="4.5" font-size="13" text-anchor="${right?'start':'end'}">${esc(short)}</text></g>`);
+      out.push(`<g class="leaf${it.done?' done':''}${it._ctx?' ctx':''}${openId===it.id?' sel':''}" data-id="${esc(it.id)}" style="--c:${c}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${esc(it.text)}</title><rect class="bg" x="${bx}" y="-15" width="${w}" height="30" rx="10"/>${mark}<text x="${right?bx+22:bx+w-22}" y="4.5" font-size="13" text-anchor="${right?'start':'end'}">${esc(short)}${prog?`<tspan style="fill:var(--mute);font-weight:600">${prog}</tspan>`:''}</text></g>`);
     });
     a0+=span;
   }
   const xl=links.filter(l=>typeof l!=='string').map(l=>{const p=tagPos[l.o];if(!p)return'';const t=tagById(l.o);return`<path class="xl" stroke="${esc(t.color)}" d="M${l.x} ${l.y} L${p[0]} ${p[1]}"/>`}).join('');
   const tagsSvg=G.map(g=>{const[x,y]=tagPos[g.t.id];const nm=g.t.name.length>14?g.t.name.slice(0,13)+'…':g.t.name,w=nm.length*7.6+54;
-    return`<g class="tagnode" data-f="${esc(g.t.id)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><rect x="${-w/2}" y="-18" width="${w}" height="36" rx="18" fill="${esc(g.t.color)}" filter="url(#glow)"/><text x="${-w/2+16}" y="4.5" font-size="13" font-weight="600" style="fill:#fff">${esc(nm)}</text><rect x="${w/2-32}" y="-10" width="22" height="20" rx="7" style="fill:#ffffff33"/><text x="${w/2-21}" y="4" text-anchor="middle" font-size="11.5" font-weight="600" style="fill:#fff">${g.its.length}</text></g>`}).join('');
-  const center=`<g><circle r="62" fill="#ff5b2e" opacity=".12"/><circle r="50" fill="url(#orb)" filter="url(#glow)"/><text text-anchor="middle" y="-1" font-size="14" font-weight="600" style="fill:#fff">${focusTag?'Focus':'My mind'}</text><text text-anchor="middle" y="16" font-size="11.5" style="fill:#fff;opacity:.8">${list.length} item${list.length===1?'':'s'}</text></g>`;
+    return`<g class="tagnode" data-f="${esc(g.t.id)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><rect x="${-w/2}" y="-18" width="${w}" height="36" rx="18" fill="${esc(g.t.color)}" filter="url(#glow)"/><text x="${-w/2+16}" y="4.5" font-size="13" font-weight="600" style="fill:#fff">${esc(nm)}</text><rect x="${w/2-32}" y="-10" width="22" height="20" rx="7" style="fill:#ffffff33"/><text x="${w/2-21}" y="4" text-anchor="middle" font-size="11.5" font-weight="600" style="fill:#fff">${g.n}</text></g>`}).join('');
+  const center=`<g><circle r="62" fill="#ff5b2e" opacity=".12"/><circle r="50" fill="url(#orb)" filter="url(#glow)"/><text text-anchor="middle" y="-1" font-size="14" font-weight="600" style="fill:#fff">${focusTag?'Focus':'My mind'}</text><text text-anchor="middle" y="16" font-size="11.5" style="fill:#fff;opacity:.8">${list.filter(i=>!i._ctx).length} item${list.filter(i=>!i._ctx).length===1?'':'s'}</text></g>`;
   world.innerHTML=xl+links.filter(l=>typeof l==='string').join('')+center+tagsSvg+out.join('');
   const sig=list.length+'|'+G.length;if(sig!==drawMap.sig){drawMap.sig=sig;needFit=true}
   if(needFit){needFit=false;fit()}else applyView();
@@ -460,18 +528,28 @@ new ResizeObserver(()=>{if(!document.body.classList.contains('bubble'))fit()}).o
 /* ---------- detail panel ---------- */
 function openDet(id){
   const it=items.get(id);if(!it)return;openId=id;const d=$('det');d.hidden=false;
-  const ts=new Set(it.tags||[]);
-  d.innerHTML=`<textarea id="dTxt" dir="auto" aria-label="Edit text">${esc(it.text)}</textarea>
+  const ts=new Set(it.tags||[]),par=isKid(it)?items.get(it.parent):null,kids=par?[]:kidsOf(id);
+  const kt=kids.filter(k=>k.kind==='task'),kd=kt.filter(k=>k.done).length;
+  d.innerHTML=`${par?`<button class="up" id="dUp">↳ Sub-item of “${esc(shortTxt(par.text,40))}”</button>`:''}<textarea id="dTxt" dir="auto" aria-label="Edit text">${esc(it.text)}</textarea>
   <div class="row"><div class="seg" id="dKind"><button data-k="idea" class="${it.kind==='idea'?'on':''}">Idea</button><button data-k="task" class="${it.kind==='task'?'on':''}">Task</button></div></div>
   ${it.kind==='task'?`<label><input type="checkbox" id="dDone" ${it.done?'checked':''}> Done${it.doneAt?' · '+new Date(it.doneAt).toLocaleDateString():''}</label>`:''}
-  <div class="pills" id="dTags">${tagsAll().map(t=>`<button class="pill${ts.has(t.id)?' on':''}" data-t="${esc(t.id)}" style="--c:${esc(t.color)}"><i></i>${esc(t.name)}</button>`).join('')}</div>
+  ${par?'<div class="meta">Uses its parent\'s tags.</div>':`<div class="pills" id="dTags">${tagsAll().map(t=>`<button class="pill${ts.has(t.id)?' on':''}" data-t="${esc(t.id)}" style="--c:${esc(t.color)}"><i></i>${esc(t.name)}</button>`).join('')}</div>
+  <div class="subs"><div class="h"><span>Sub-items</span><span>${kt.length?`${kd}/${kt.length} done`:''}</span></div>
+  ${kt.length?`<div class="bar"><i style="width:${Math.round(kd/kt.length*100)}%"></i></div>`:''}
+  <div id="dKids">${kids.map(k=>`<div class="rc${k.done?' done':''}" data-id="${esc(k.id)}">${k.kind==='task'?`<input type="checkbox" ${k.done?'checked':''} aria-label="Done">`:`<span class="dot" style="background:var(--mute)"></span>`}<p dir="auto">${esc(k.text)}</p></div>`).join('')}</div>
+  <input id="dSub" dir="auto" placeholder="Add a sub-${it.kind==='task'?'task':'idea'}… ↵" aria-label="Add a sub-item"></div>`}
   <div class="meta">Added ${new Date(it.created).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</div>
   <div class="acts"><button class="btn2 warn" id="dDel">Delete</button><button class="btn2" id="dClose">Close</button></div>`;
   let t;$('dTxt').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{const v=e.target.value.trim();if(v){it.text=v;saveItem(it);drawMap();renderSide()}},400)};
   $('dKind').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.k===it.kind)return;it.kind=b.dataset.k;if(it.kind==='idea'){it.done=false;it.doneAt=null}saveItem(it);render();openDet(id)};
   $('dDone')&&($('dDone').onchange=()=>{toggleDone(it);openDet(id)});
-  $('dTags').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const s=new Set(it.tags||[]);s.has(b.dataset.t)?s.delete(b.dataset.t):s.add(b.dataset.t);it.tags=[...s];saveItem(it);render();openDet(id)};
-  $('dDel').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Click again to delete';return}delItem(id);openId=null;d.hidden=true;render()};
+  $('dTags')&&($('dTags').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const s=new Set(it.tags||[]);s.has(b.dataset.t)?s.delete(b.dataset.t):s.add(b.dataset.t);it.tags=[...s];saveItem(it);for(const k of kids){k.tags=[...it.tags];saveItem(k)}render();openDet(id)});
+  $('dUp')&&($('dUp').onclick=()=>openDet(par.id));
+  $('dKids')&&($('dKids').onclick=e=>{const r=e.target.closest('.rc');if(!r)return;const k=items.get(r.dataset.id);if(!k)return;if(e.target.matches('input')){toggleDone(k);openDet(id);return}openDet(k.id)});
+  $('dSub')&&($('dSub').onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const v=e.target.value.trim();if(!v)return;
+    const k={id:nid(),text:stripPfx(v)||v,kind:pfxKind(v)||(it.kind==='task'?'task':autoKind(v)),tags:[...(it.tags||[])],parent:id,done:false,created:Date.now()};
+    items.set(k.id,k);saveItem(k);render();openDet(id);$('dSub').focus()});
+  $('dDel').onclick=e=>{const b=e.currentTarget,n=kids.length;if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Click again to delete'+(n?` (+${n} sub-item${n>1?'s':''})`:'');return}removeItem(id);openId=null;d.hidden=true;render()};
   $('dClose').onclick=()=>{openId=null;d.hidden=true;render()};
   drawMap();
 }
