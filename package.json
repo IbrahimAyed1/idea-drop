@@ -1,7 +1,7 @@
 {
   "name": "dropy",
   "productName": "Dropy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A floating, always-on-top widget for capturing random ideas and tasks, with auto-tagging and a mind map view.",
   "main": "electron/main.js",
   "author": "Ibrahim Ayed (https://ibrahimayed.com)",

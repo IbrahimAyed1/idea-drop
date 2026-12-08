@@ -34,7 +34,8 @@ Ideas arrive at the worst time — mid-meeting, mid-commit, mid-anything. Openin
 - **Global hotkeys** – `Alt+Shift+I` opens the bubble from anywhere, `Alt+Shift+M` opens the mind map.
 - **Tag pills** – click a colored tag, or type `#tag` inline. A `#new-tag` is created automatically.
 - **Auto-categorize** – while you type, the most likely tag is outlined (keyword hints + what you've filed before). If you don't pick one, the suggestion is used.
-- **Idea vs. task detection** – phrases like *"call…", "fix…", "need to… tomorrow"* (and some Arabic ones like *"لازم"*) are saved as tasks; you can override with one click.
+- **Sub-tasks and sub-ideas** – after saving, click **+ Sub-item** to keep adding items under it, or add them from the item's panel on the map. Sub-items share their parent's tags, branch off it on the map, and parent tasks show progress like `2/3`.
+- **Idea vs. task detection** – phrases like *"call…", "fix…", "need to… tomorrow"* (and some Arabic ones like *"لازم"*) are saved as tasks; start with `idea:` / `task:` (or `فكرة:` / `مهمة:`) to force the type, or switch it with one click.
 - **Mind map** – radial map around your tags: dots are ideas, squares are tasks, checked squares are done. Pan, zoom, search, filter by type or by the last 7/30 days, and click a tag to focus on it.
 - **Edit in place** – click any item to edit text, switch idea/task, re-tag, mark done, or delete.
 - **Tray icon** – quick capture, open the map, *Start with Windows*, quit. Closing the window just hides it.
@@ -55,7 +56,7 @@ Ideas arrive at the worst time — mid-meeting, mid-commit, mid-anything. Openin
 | Open the mind map | `Alt+Shift+M` |
 | Save | `Enter` |
 | New line | `Shift+Enter` |
-| Back to the bubble / close the editor | `Esc` |
+| Stop adding sub-items / back to the bubble / close the editor | `Esc` |
 
 ## Build from source
 
@@ -111,6 +112,7 @@ Contributions are welcome — open an issue or a pull request.
 
 - اضغط `Alt+Shift+I` من أي مكان، اكتب الفكرة، ثم Enter.
 - اختر الوسم (Tag) بضغطة، أو اكتب `#اسم_الوسم`. التطبيق يقترح الوسم المناسب تلقائياً ويميّز المهمة من الفكرة.
+- بعد ما تحفظ أي فكرة أو مهمة، اضغط **+ Sub-item** وضيف تحتها مهام أو أفكار فرعية.
 - اضغط `Alt+Shift+M` لترى كل أفكارك ومهامك كخريطة ذهنية حول الوسوم، مع المهام المنجزة.
 - كل البيانات محفوظة على جهازك فقط.
 
