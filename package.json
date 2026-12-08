@@ -1,6 +1,6 @@
 {
-  "name": "idea-drop",
-  "productName": "Idea Drop",
+  "name": "dropy",
+  "productName": "Dropy",
   "version": "1.0.0",
   "description": "A floating, always-on-top widget for capturing random ideas and tasks, with auto-tagging and a mind map view.",
   "main": "electron/main.js",
@@ -30,8 +30,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "com.ibrahimayed.ideadrop",
-    "productName": "Idea Drop",
+    "appId": "com.ibrahimayed.dropy",
+    "productName": "Dropy",
     "files": [
       "electron/**",
       "src/**",
@@ -58,7 +58,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Idea-Drop-${version}-win-${arch}.${ext}"
+      "artifactName": "Dropy-${version}-win-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -66,7 +66,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "Idea-Drop-Setup-${version}.${ext}"
+      "artifactName": "Dropy-Setup-${version}.${ext}"
     },
     "publish": [
       {

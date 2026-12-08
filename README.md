@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="build/icon-256.png" width="88" alt="Idea Drop icon">
+  <img src="build/icon-256.png" width="88" alt="Dropy icon">
 </p>
 
-<h1 align="center">Idea Drop</h1>
+<h1 align="center">Dropy</h1>
 
 <p align="center">
   A floating, always-on-top Windows widget for catching random ideas and tasks the second they show up —<br>
@@ -22,7 +22,7 @@
 
 ## Why
 
-Ideas arrive at the worst time — mid-meeting, mid-commit, mid-anything. Opening a notes app breaks focus, so most of them are lost. Idea Drop sits in the corner of your screen (or hides in the tray), takes one line of text, files it, and gets out of your way. When you're ready to think, the mind map shows what you've collected and what you've finished.
+Ideas arrive at the worst time — mid-meeting, mid-commit, mid-anything. Opening a notes app breaks focus, so most of them are lost. Dropy sits in the corner of your screen (or hides in the tray), takes one line of text, files it, and gets out of your way. When you're ready to think, the mind map shows what you've collected and what you've finished.
 
 <p align="center">
   <img src="docs/screenshot-bubble.png" alt="The floating capture bubble suggesting the Work tag and detecting a task" width="400">
@@ -44,7 +44,7 @@ Ideas arrive at the worst time — mid-meeting, mid-commit, mid-anything. Openin
 ## Install
 
 1. Go to [Releases](https://github.com/IbrahimAyed1/idea-drop/releases/latest).
-2. Download **`Idea-Drop-Setup-x.y.z.exe`** (installer) or **`Idea-Drop-x.y.z-win-x64.zip`** (portable – unzip and run `Idea Drop.exe`).
+2. Download **`Dropy-Setup-x.y.z.exe`** (installer) or **`Dropy-x.y.z-win-x64.zip`** (portable – unzip and run `Dropy.exe`).
 3. Windows SmartScreen may warn because the app isn't code-signed yet: click **More info → Run anyway**.
 
 ## Keyboard
@@ -86,7 +86,7 @@ electron/preload.js  desktop API bridge for the page
 build/               app icons
 ```
 
-Data is stored in the app's local storage (`%APPDATA%/Idea Drop`).
+Data is stored in the app's local storage (`%APPDATA%/Dropy`).
 
 ## Roadmap ideas
 
@@ -107,7 +107,7 @@ Contributions are welcome — open an issue or a pull request.
 
 ## العربية
 
-**Idea Drop** نافذة صغيرة عائمة فوق كل البرامج على Windows، تلتقط فيها أي فكرة أو مهمة خلال ثانية.
+**Dropy** نافذة صغيرة عائمة فوق كل البرامج على Windows، تلتقط فيها أي فكرة أو مهمة خلال ثانية.
 
 - اضغط `Alt+Shift+I` من أي مكان، اكتب الفكرة، ثم Enter.
 - اختر الوسم (Tag) بضغطة، أو اكتب `#اسم_الوسم`. التطبيق يقترح الوسم المناسب تلقائياً ويميّز المهمة من الفكرة.
