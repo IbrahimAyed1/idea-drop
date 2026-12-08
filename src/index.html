@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Idea Drop</title>
+<meta name="claude:search" content="A floating quick-capture widget for random ideas and tasks with a sleek dark glass look. Type a thought, tap glowing tag chips (or type #tag) to file it, and the app suggests a category as you type. A mind map on a dotted canvas lays every idea and task out around glowing tag capsules, with done tasks checked off. Like a sticky-note inbox plus a radial mind map, installable as an always-on-top desktop app.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<style>@font-face{font-family:Geist;src:url(fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}</style>
+<style>
+/* VOICE: fast, quiet, modern — light frosted glass that feels part of Windows 11.
+   IDEA: a glass capture capsule floating over your desktop; behind it a dotted canvas board.
+   PICTURE: the capture capsule (bubble) and the glowing radial map (full view).
+   COLOUR and TYPE: soft pastel light behind frosted white panels, one ember accent (#ff5b2e → #ffa53a); tag hues as tinted chips. Geist.
+   LAYOUT: bubble = one capsule filling the window; map = slim side column, canvas fills the rest with floating glass bars. */
+:root{color-scheme:light;--bg:#f3f4f8;--panel:#ffffff;--soft:rgba(20,28,56,.055);--ink:#10131c;--mute:#5e6474;--line:rgba(20,28,56,.09);--glass:rgba(255,255,255,.56);--acc:#ff5b2e;--grad:linear-gradient(135deg,#ff5b2e,#ffa53a);--sh:0 14px 40px -16px rgba(28,38,80,.28),inset 0 0 0 1px rgba(255,255,255,.8)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.45 Geist,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;transition:background .15s,color .15s,box-shadow .2s,transform .1s}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.drag{-webkit-app-region:drag;app-region:drag}
+button,input,textarea,.nodrag{-webkit-app-region:no-drag;app-region:no-drag}
+[hidden]{display:none!important}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="map">
+
+<style>
+#bar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:12px 12px 0;padding:6px 6px 6px 16px;border-radius:14px;min-height:46px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:var(--sh);font-size:13px;color:var(--mute);max-width:calc(100% - 24px)}
+#bar button{background:var(--grad);color:#fff;border:0;border-radius:999px;padding:7px 16px;font-weight:600;white-space:nowrap}
+</style>
+<div id="bar" hidden><span id="barTxt">Install as a floating Windows app: always on top, Alt+Shift+I from anywhere.</span><button id="barBtn" hidden>Install as app</button></div>
+
+<style>
+#app{display:grid;grid-template-columns:320px minmax(0,1fr);gap:12px;padding:12px;height:100%}
+body:has(#bar:not([hidden])) #app{height:calc(100% - 58px)}
+#side{display:flex;flex-direction:column;gap:12px;overflow:auto}
+.card{background:var(--panel);border-radius:18px;box-shadow:var(--sh)}
+#cap{position:relative;padding:0 14px 14px;display:flex;flex-direction:column;gap:12px;flex:none;overflow:hidden}
+#cap::before{content:"";position:absolute;inset:-60px -60px auto auto;width:200px;height:200px;background:radial-gradient(closest-side,#ff5b2e33,transparent);pointer-events:none}
+#cap header{display:flex;align-items:center;gap:9px;height:46px;margin:0 -8px 0 0}
+.logo{width:22px;height:22px;border-radius:7px;background:var(--grad);display:grid;place-items:center;box-shadow:0 4px 14px -4px #ff5b2e}
+.logo::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:-5px -4px 0 -1px #fff,5px -4px 0 -1px #fff,0 6px 0 -1px #fff}
+#cap header b{font-size:14px;font-weight:600;letter-spacing:-.01em}
+#cap header .grow{flex:1;height:100%}
+.ic{border:0;background:transparent;border-radius:10px;min-width:32px;height:32px;display:grid;place-items:center;color:var(--mute);padding:0 9px;font-size:12.5px;font-weight:500}
+.ic:hover{background:var(--soft);color:var(--ink)}
+#pinBtn{background:var(--grad);color:#fff}
+#txt{width:100%;border:0;background:transparent;padding:2px 2px;font-size:18px;font-weight:500;letter-spacing:-.015em;resize:none;min-height:56px;max-height:160px;line-height:1.35;outline:none}
+#txt::placeholder{color:var(--mute);opacity:.7}
+.row{display:flex;align-items:center;gap:8px}
+.seg{display:inline-flex;background:var(--soft);border-radius:11px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:8px;font-size:12.5px;color:var(--mute);min-height:28px;font-weight:500;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002,0 0 0 1px var(--line)}
+.hint{flex:1;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.go{border:0;background:var(--grad);color:#fff;border-radius:11px;padding:6px 8px 6px 13px;font-weight:600;min-height:34px;display:inline-flex;gap:8px;align-items:center;box-shadow:0 8px 20px -8px #ff5b2e}
+.go kbd{font:500 11px Geist,sans-serif;background:#ffffff33;border-radius:6px;padding:2px 6px}
+.go:disabled{opacity:.35;box-shadow:none;cursor:default}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{--c:#888;display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--c) 28%,transparent);background:color-mix(in srgb,var(--c) 11%,transparent);color:color-mix(in srgb,var(--c) 70%,var(--ink));border-radius:999px;padding:4px 11px 4px 9px;font-size:12.5px;font-weight:500;min-height:30px;white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}
+.pill:hover{background:color-mix(in srgb,var(--c) 20%,transparent)}
+.pill.on{background:var(--c);border-color:var(--c);color:#fff;box-shadow:0 6px 18px -6px var(--c)}
+.pill.on i{background:#fff}
+.pill.sug{border-style:dashed;border-color:var(--c);animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 22%,transparent)}}
+.pill.add{--c:#8a8a94;border-style:dashed;padding-left:11px;background:transparent}
+.pill input{border:0;background:transparent;width:90px;outline:none;font-size:12.5px;padding:0}
+.toast{font-size:12.5px;color:var(--mute);min-height:18px}
+.toast:not(:empty){animation:rise .25s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}}
+.toast b{color:var(--ink);font-weight:600}
+.toast button{border:0;background:none;color:var(--acc);font-weight:600;padding:0 4px;font-size:12.5px}
+
+body.bubble{background:var(--panel)}
+body.bubble #app{display:block;padding:0;height:100%}
+body.bubble #side{height:100%;overflow:hidden}
+body.bubble #cap{border-radius:0;box-shadow:none;height:100%}
+body.bubble #legend,body.bubble #recent,body.bubble #main{display:none}
+body.bubble #txt{flex:1;max-height:none}
+</style>
+<div id="app">
+<aside id="side">
+  <section id="cap" class="card">
+    <header class="drag">
+      <span class="logo" aria-hidden="true"></span><b>Idea Drop</b>
+      <span class="grow"></span>
+      <button id="pinBtn" class="ic" hidden title="Allow floating on top, a hotkey and a tray icon">Make it float</button>
+      <button id="mapBtn" class="ic" hidden title="Open mind map (Alt+Shift+M)" aria-label="Open mind map">
+        <svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="9" r="2.6"/><circle cx="3" cy="3.5" r="1.6"/><circle cx="15" cy="3.5" r="1.6"/><circle cx="3" cy="14.5" r="1.6"/><circle cx="15" cy="14.5" r="1.6"/><path d="M7 7.3 4.2 4.6M11 7.3l2.8-2.7M7 10.7l-2.8 2.7M11 10.7l2.8 2.7"/></svg>
+      </button>
+      <button id="hideBtn" class="ic" hidden title="Hide (Alt+Shift+I brings it back)" aria-label="Hide">
+        <svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.8"><path d="M2 7h10"/></svg>
+      </button>
+    </header>
+    <textarea id="txt" dir="auto" rows="2" placeholder="What's on your mind?" aria-label="New idea or task"></textarea>
+    <div id="pills" class="pills" aria-label="Tags"></div>
+    <div class="row">
+      <div class="seg" id="kind" role="group" aria-label="Type"><button data-k="idea">Idea</button><button data-k="task">Task</button></div>
+      <span id="hint" class="hint">#tag files it</span>
+      <button id="save" class="go" disabled>Save <kbd>↵</kbd></button>
+    </div>
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </section>
+
+<style>
+#legend,#recent{padding:14px 12px 10px}
+.h{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 8px;font-size:12.5px;color:var(--mute);font-weight:500}
+#sync::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#22c55e;margin-right:6px;vertical-align:1px;box-shadow:0 0 8px #22c55e}
+.lg{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:7px 8px;border-radius:10px;text-align:start;min-height:36px;font-weight:500}
+.lg:hover{background:var(--soft)}
+.lg.on{background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.lg i{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor}
+.lg span:not(.x){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums;font-size:12px;background:var(--soft);border-radius:6px;padding:1px 7px;min-width:24px;text-align:center}
+.lg{position:relative}.lg .x{position:absolute;right:44px;opacity:0;color:var(--mute);padding:2px 6px;font-size:15px;background:var(--soft);border-radius:6px}
+.lg:hover .x,.lg .x.arm{opacity:1}.lg .x.arm{color:var(--acc);font-size:11px;width:auto}
+.rc{display:flex;gap:10px;align-items:flex-start;padding:8px;border-radius:10px;cursor:pointer;font-size:13.5px}
+.rc:hover{background:var(--soft)}
+.rc input{margin:2px 0 0;width:16px;height:16px;accent-color:var(--acc)}
+.rc .dot{width:8px;height:8px;border-radius:50%;margin:6px 4px 0;flex:none}
+.rc p{margin:0;flex:1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rc.done p{text-decoration:line-through;color:var(--mute)}
+.rc small{color:var(--mute);font-size:11.5px;white-space:nowrap}
+.empty{color:var(--mute);font-size:13px;margin:4px 8px}
+</style>
+  <section id="legend" class="card"><div class="h"><span>Tags</span><span id="sync"></span></div><div id="lgList"></div></section>
+  <section id="recent" class="card"><div class="h"><span>Latest</span><span id="openCount"></span></div><div id="rcList"></div></section>
+</aside>
+
+<style>
+#main{position:relative;overflow:hidden;background:var(--panel)}
+.glass{background:var(--glass);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--sh);border-radius:14px}
+#tools{position:absolute;top:12px;left:12px;right:12px;z-index:3;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:8px 8px 8px 16px}
+#tools h1{font-size:16px;font-weight:600;margin:0;letter-spacing:-.02em}
+#stats{color:var(--mute);font-size:12.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#q{border:0;background:var(--soft);border-radius:10px;padding:6px 11px;width:170px;font-size:13.5px;min-height:34px;outline:none}
+#q:focus{box-shadow:0 0 0 2px var(--acc)}
+.fig{position:absolute;inset:0;background-color:var(--panel);background-image:radial-gradient(color-mix(in srgb,var(--ink) 13%,transparent) 1px,transparent 1.2px);background-size:22px 22px}
+.fig::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,#ff5b2e12,transparent 60%);pointer-events:none}
+#map{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none;z-index:1}
+#map.pan{cursor:grabbing}
+#map text{font-family:Geist,"Segoe UI",sans-serif;fill:var(--ink)}
+#map .leaf{cursor:pointer}
+#map .leaf rect.bg{fill:var(--panel);stroke:color-mix(in srgb,var(--c) 35%,var(--line));stroke-width:1;filter:drop-shadow(0 6px 10px #0000001f)}
+#map .leaf:hover rect.bg,#map .leaf.sel rect.bg{stroke:var(--c);stroke-width:1.6}
+#map .leaf.done text{fill:var(--mute);text-decoration:line-through}
+#map .tagnode{cursor:pointer}
+#map .tagnode:hover rect{filter:url(#glow) brightness(1.1)}
+#map .ln{fill:none;stroke-width:1.4;opacity:.4}
+#map .ln.main{stroke-width:2.4;opacity:.55}
+#map .xl{fill:none;stroke-width:1;stroke-dasharray:2 5;stroke-linecap:round;opacity:.5}
+#world.intro .leaf,#world.intro .tagnode{animation:pop .45s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes pop{from{opacity:0;scale:.6}}
+#mapEmpty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);text-align:center;padding:20px;pointer-events:none;z-index:2;font-size:15px}
+#keyrow{position:absolute;left:12px;bottom:12px;z-index:3;display:flex;gap:14px;flex-wrap:wrap;padding:8px 14px;font-size:12px;color:var(--mute);max-width:calc(100% - 80px)}
+#keyrow span{display:inline-flex;gap:6px;align-items:center}
+#zoom{position:absolute;right:12px;bottom:12px;z-index:3;display:flex;flex-direction:column;padding:4px;gap:2px}
+#zoom button{width:34px;height:34px;border-radius:10px;border:0;background:transparent;font-size:16px}
+#zoom button:hover{background:var(--soft)}
+#det{position:absolute;top:76px;right:12px;width:310px;max-width:calc(100% - 24px);padding:14px;display:flex;flex-direction:column;gap:12px;z-index:4;animation:rise .2s ease-out}
+#det textarea{width:100%;min-height:90px;border:0;background:var(--soft);border-radius:12px;padding:10px 12px;resize:vertical;font-size:15px;font-weight:500;outline:none}
+#det textarea:focus{box-shadow:0 0 0 2px var(--acc)}
+#det .meta{font-size:12px;color:var(--mute)}
+#det label{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:500}
+#det label input{width:18px;height:18px;accent-color:var(--acc)}
+#det .acts{display:flex;justify-content:space-between;gap:8px}
+.btn2{border:0;background:var(--soft);border-radius:10px;padding:6px 14px;min-height:34px;font-size:13px;font-weight:500}
+.btn2:hover{filter:brightness(.97)}
+.btn2.warn{color:var(--acc);background:#ff5b2e14}.btn2.arm{background:var(--acc);color:#fff}
+@media(max-width:760px){body{overflow:auto}#app{grid-template-columns:minmax(0,1fr);height:auto}#main{min-height:620px}#q{width:100%}#keyrow{display:none}#bar{flex-wrap:wrap}}
+</style>
+<section id="main" class="card">
+  <div class="fig">
+    <svg id="map" aria-label="Mind map of ideas and tasks by tag">
+      <defs>
+        <filter id="glow" x="-50%" y="-80%" width="200%" height="260%"><feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 .55 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <radialGradient id="orb" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffb35a"/><stop offset=".55" stop-color="#ff5b2e"/><stop offset="1" stop-color="#d9381a"/></radialGradient>
+      </defs>
+      <g id="world"></g>
+    </svg>
+    <div id="mapEmpty" hidden></div>
+  </div>
+  <div id="tools" class="glass">
+    <h1>Mind map</h1><span id="stats"></span>
+    <div class="seg" id="show" role="group" aria-label="Show"><button data-v="all">All</button><button data-v="idea">Ideas</button><button data-v="open">Open</button><button data-v="done">Done</button></div>
+    <div class="seg" id="span" role="group" aria-label="Time"><button data-v="0">Any time</button><button data-v="7">7d</button><button data-v="30">30d</button></div>
+    <input id="q" type="search" placeholder="Search…" aria-label="Search ideas">
+    <button id="backBtn" class="btn2" hidden title="Back to the floating bubble (Esc)">Back to bubble</button>
+  </div>
+  <div id="zoom" class="glass"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit to screen" title="Fit">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 5V1h4M9 1h4v4M13 9v4H9M5 13H1V9"/></svg></button></div>
+  <div id="keyrow" class="glass">
+    <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="var(--mute)"/></svg>Idea</span>
+    <span><svg width="12" height="12"><rect x="1.5" y="1.5" width="9" height="9" rx="3" fill="none" stroke="var(--mute)" stroke-width="1.6"/></svg>Open task</span>
+    <span><svg width="12" height="12"><rect x="1" y="1" width="10" height="10" rx="3" fill="var(--mute)"/><path d="M3.2 6.2 5.2 8l3.6-4" stroke="var(--panel)" stroke-width="1.6" fill="none"/></svg>Done</span>
+    <span>Dotted line: also tagged there</span>
+  </div>
+  <div id="det" class="glass" hidden></div>
+</section>
+</div>
+
+
+<style>
+/* light frosted glass layer */
+body{background:var(--bg)}
+body::before{content:"";position:fixed;inset:-8%;z-index:-1;pointer-events:none;background:radial-gradient(38% 42% at 10% 14%,#ffd2bb 0,transparent 70%),radial-gradient(36% 40% at 90% 10%,#c7dcff 0,transparent 70%),radial-gradient(44% 48% at 72% 94%,#c9f1df 0,transparent 70%),radial-gradient(34% 38% at 18% 92%,#ffe7b0 0,transparent 70%);filter:blur(24px)}
+.card,.glass,#bar{background:var(--glass);backdrop-filter:blur(26px) saturate(1.8);-webkit-backdrop-filter:blur(26px) saturate(1.8);box-shadow:var(--sh)}
+#main{background:rgba(255,255,255,.32)}
+.fig{background-color:transparent;background-image:radial-gradient(rgba(20,28,56,.13) 1px,transparent 1.2px)}
+.fig::after{background:radial-gradient(ellipse at 50% 55%,#ff5b2e14,transparent 55%)}
+#cap::before{background:radial-gradient(closest-side,#ff5b2e26,transparent)}
+.seg{background:rgba(20,28,56,.06)}
+.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(20,28,56,.12)}
+#txt::placeholder{color:#8a8f9c}
+#q,.btn2,.lg em,#det textarea{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px var(--line)}
+.lg:hover,.rc:hover,.lg.on,.ic:hover,#zoom button:hover{background:rgba(255,255,255,.65)}
+#map .leaf rect.bg{fill:rgba(255,255,255,.9);filter:drop-shadow(0 6px 12px rgba(28,38,80,.12))}
+#det{background:rgba(255,255,255,.86)}
+body.bubble{background:var(--bg);overflow:hidden}
+body.bubble #cap{background:rgba(255,255,255,.42);box-shadow:none}
+</style>
+<script>
+{
+/* ---------- data ---------- */
+const PALETTE=['#2f6fdf','#1f9d6b','#b7791f','#8a4fd8','#d4477f','#0f8a9d','#c8371e','#5b6b7f','#7a8f1e','#e0662b'];
+const BUILTIN=[
+ {id:'work',name:'Work',color:'#2f6fdf',kw:['client','meeting','deploy','bug','fix','invoice','proposal','release','api','angular','supabase','ui','feature','review','pr','deadline','report','email','sprint','server']},
+ {id:'projects',name:'Projects',color:'#8a4fd8',kw:['app','build','website','startup','mvp','launch','side','product','domain','landing','idea','design','extension','plugin','saas']},
+ {id:'learning',name:'Learning',color:'#1f9d6b',kw:['learn','course','read','book','ai','llm','study','tutorial','article','video','paper','agent','rag','practice','certificate']},
+ {id:'personal',name:'Personal',color:'#d4477f',kw:['gym','family','friend','call','doctor','health','trip','travel','gift','birthday','home','car','apartment','furniture']},
+ {id:'errands',name:'Errands',color:'#b7791f',kw:['buy','pay','bank','renew','order','pick','return','bill','shop','groceries','appointment','visa','passport']}
+];
+let custom=[];                       // [{id,name,color,created}]
+const items=new Map();               // id -> {id,text,kind,tags,done,created,doneAt}
+const tagsAll=()=>[...BUILTIN,...custom.slice().sort((a,b)=>a.created-b.created)];
+const tagById=id=>tagsAll().find(t=>t.id===id);
+const tagByName=n=>{n=n.toLowerCase().replace(/[\s_-]/g,'');return tagsAll().find(t=>t.name.toLowerCase().replace(/[\s_-]/g,'')===n)};
+const firstTag=it=>(it.tags||[]).find(id=>tagById(id));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const $=id=>document.getElementById(id);
+
+/* ---------- storage: private per-person db, else this device ---------- */
+const LKEY='ideadrop.v1';
+const store={db:null,iCol:null,tCol:null,live:false};
+const readLocal=()=>{try{return JSON.parse(localStorage.getItem(LKEY))||{}}catch{return{}}};
+const writeLocal=()=>{try{localStorage.setItem(LKEY,JSON.stringify({items:[...items.values()],tags:custom}))}catch{}};
+function saveItem(it){writeLocal();if(store.live)store.iCol.doc(it.id).set({...it}).catch(e=>syncErr(e))}
+function delItem(id){items.delete(id);writeLocal();if(store.live)store.iCol.doc(id).delete().catch(e=>syncErr(e))}
+function saveTag(t){writeLocal();if(store.live)store.tCol.doc(t.id).set({...t}).catch(e=>syncErr(e))}
+function delTag(id){custom=custom.filter(t=>t.id!==id);writeLocal();if(store.live)store.tCol.doc(id).delete().catch(e=>syncErr(e))}
+function syncErr(e){console.error(e);$('sync').textContent='Sync error — saved on this device'}
+{const l=readLocal();(l.items||[]).forEach(it=>items.set(it.id,it));custom=l.tags||[]}
+$('sync').textContent='Connecting…';
+(async()=>{
+  const timer=setTimeout(()=>{if(!store.live)$('sync').textContent='Saved on this device'},10000);
+  try{
+    const db=await claude.use('db'),user=await claude.use('user');
+    const uid=db&&user?await user.id():null;
+    if(!uid){clearTimeout(timer);$('sync').textContent='Saved on this device';return}
+    store.iCol=db.collection('data/users/'+uid);
+    store.tCol=db.collection('data/users/'+uid+'/lists/tags');
+    let merged=false;
+    store.iCol.onSnapshot(s=>{
+      clearTimeout(timer);
+      const fresh=new Map();
+      for(const d of s.docs){const v=d.data();const id=v.id||d.id;fresh.set(id,{...v,id})}
+      if(!merged&&!s.metadata?.fromCache){       // push anything captured on this device before sync
+        merged=true;store.live=true;
+        for(const it of items.values())if(!fresh.has(it.id)){fresh.set(it.id,it);store.iCol.doc(it.id).set({...it}).catch(syncErr)}
+      }
+      items.clear();fresh.forEach((v,k)=>items.set(k,v));
+      $('sync').textContent=store.live?'Synced':'Loading…';writeLocal();render();
+    },e=>syncErr(e));
+    store.tCol.onSnapshot(s=>{
+      const fresh=s.docs.map(d=>{const v=d.data();return{...v,id:v.id||d.id}});
+      if(!s.metadata?.fromCache){for(const t of custom)if(!fresh.some(f=>f.id===t.id)&&!store.tagsMerged){fresh.push(t);store.tCol.doc(t.id).set({...t}).catch(syncErr)}store.tagsMerged=true}
+      custom=fresh;writeLocal();render();
+    },e=>syncErr(e));
+  }catch(e){clearTimeout(timer);syncErr(e)}
+})();
+
+/* ---------- capture ---------- */
+const txt=$('txt');
+const sel=new Set();let kindPick=null,sug=null,addingTag=false;
+const HASH=/#([\p{L}\p{N}_-]+)/gu;
+const words=t=>(t.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]);
+const TASKRX=/^(todo|to do|fix|call|buy|send|finish|write|reply|book|pay|email|review|check|update|deploy|submit|renew|clean|order|schedule|prepare|ask|follow up|remind|lazem|لازم|اتصل|اشتري|ادفع|ابعت|راجع|خلص)(?=[\s.,:!؟]|$)|\b(need to|have to|must|todo|deadline|tomorrow|today|by (mon|tue|wed|thu|fri|sat|sun)\w*)\b/i;
+const autoKind=t=>TASKRX.test(t.trim())?'task':'idea';
+function suggest(text){
+  const ws=words(text.replace(HASH,''));if(!ws.length)return null;
+  const set=new Set(ws),score={};
+  for(const t of tagsAll()){for(const k of t.kw||[])if(set.has(k))score[t.id]=(score[t.id]||0)+2;
+    if(set.has(t.name.toLowerCase()))score[t.id]=(score[t.id]||0)+3}
+  for(const it of items.values()){                    // learn from what you filed before
+    const iw=new Set(words(it.text));let hit=0;
+    for(const w of set)if(w.length>3&&iw.has(w))hit++;
+    if(hit)for(const tid of it.tags||[])if(tagById(tid))score[tid]=(score[tid]||0)+hit;
+  }
+  let best=null,bs=1.5;for(const[k,v]of Object.entries(score))if(v>bs){best=k;bs=v}
+  return best;
+}
+function hashTags(text){const out=[];for(const m of text.matchAll(HASH)){const t=tagByName(m[1]);if(t)out.push(t.id)}return out}
+function refreshCap(){
+  const t=txt.value;
+  $('save').disabled=!t.trim();
+  sug=sel.size||hashTags(t).length?null:suggest(t);
+  const k=kindPick||autoKind(t);
+  document.querySelectorAll('#kind button').forEach(b=>{b.classList.toggle('on',b.dataset.k===k);b.classList.toggle('auto',!kindPick&&b.dataset.k===k&&!!t.trim())});
+  const hs=new Set(hashTags(t));
+  const newHash=[...t.matchAll(HASH)].map(m=>m[1]).filter(n=>!tagByName(n));
+  $('hint').textContent=newHash.length?'New tag: #'+newHash.join(' #'):sug?'Looks like '+tagById(sug).name:(t.trim()?(kindPick?'':'Auto-detected: '+k):'#tag files it');
+  $('pills').innerHTML=tagsAll().map(tg=>`<button class="pill${sel.has(tg.id)||hs.has(tg.id)?' on':''}${sug===tg.id?' sug':''}" data-t="${esc(tg.id)}" style="--c:${esc(tg.color)}"><i></i>${esc(tg.name)}</button>`).join('')
+   +(addingTag?`<span class="pill add"><input id="newTag" maxlength="24" placeholder="Tag name" aria-label="New tag name"></span>`:`<button class="pill add" id="addTag">+ Tag</button>`);
+  if(addingTag){const i=$('newTag');i.focus();i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const n=i.value.trim();if(n){const t2=tagByName(n)||makeTag(n);sel.add(t2.id)}addingTag=false;refreshCap();txt.focus()}else if(e.key==='Escape'){addingTag=false;refreshCap();txt.focus()}};i.onblur=()=>{if(addingTag){addingTag=false;refreshCap()}}}
+}
+function makeTag(name){const used=new Set(tagsAll().map(t=>t.color));const color=PALETTE.find(c=>!used.has(c))||PALETTE[custom.length%PALETTE.length];const t={id:'t'+nid(),name:name.slice(0,24),color,created:Date.now()};custom.push(t);saveTag(t);return t}
+$('pills').onclick=e=>{
+  if(e.target.closest('#addTag')){addingTag=true;refreshCap();return}
+  const b=e.target.closest('[data-t]');if(!b)return;
+  const id=b.dataset.t;sel.has(id)?sel.delete(id):sel.add(id);refreshCap();txt.focus();
+};
+$('kind').onclick=e=>{const b=e.target.closest('button');if(!b)return;kindPick=kindPick===b.dataset.k?null:b.dataset.k;refreshCap();txt.focus()};
+let capT;txt.oninput=()=>{clearTimeout(capT);capT=setTimeout(refreshCap,90)};
+txt.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();save()}};
+$('save').onclick=save;
+function save(){
+  let text=txt.value.trim();if(!text)return;
+  const ids=new Set(sel);
+  for(const m of text.matchAll(HASH)){const t=tagByName(m[1])||makeTag(m[1]);ids.add(t.id)}
+  const clean=text.replace(HASH,'').replace(/[ \t]{2,}/g,' ').trim();
+  if(clean)text=clean;
+  if(!ids.size&&sug)ids.add(sug);
+  const it={id:nid(),text,kind:kindPick||autoKind(text),tags:[...ids],done:false,created:Date.now()};
+  items.set(it.id,it);saveItem(it);
+  txt.value='';sel.clear();kindPick=null;sug=null;
+  const names=it.tags.map(id=>tagById(id)?.name).filter(Boolean);
+  $('toast').innerHTML=`Saved ${it.kind} to <b>${esc(names.join(', ')||'Unsorted')}</b> <button data-undo="${esc(it.id)}">Undo</button>`;
+  clearTimeout(save.t);save.t=setTimeout(()=>$('toast').textContent='',6000);
+  refreshCap();render();txt.focus();
+}
+$('toast').onclick=e=>{const b=e.target.closest('[data-undo]');if(b){delItem(b.dataset.undo);$('toast').textContent='Removed.';render()}};
+
+/* ---------- side lists ---------- */
+let show='all',spanDays=0,focusTag=null,query='',openId=null;
+function counts(){const c={};for(const it of items.values()){const f=firstTag(it)||'none';c[f]=(c[f]||0)+1}return c}
+function renderSide(){
+  const c=counts();
+  const rows=tagsAll().map(t=>({...t,n:c[t.id]||0}));
+  if(c.none)rows.push({id:'none',name:'Unsorted',color:'#8c857c',n:c.none});
+  $('lgList').innerHTML=rows.map(t=>`<button class="lg${focusTag===t.id?' on':''}" data-f="${esc(t.id)}"><i style="background:${esc(t.color)}"></i><span>${esc(t.name)}</span><em>${t.n}</em>${t.created?`<span class="x" data-del="${esc(t.id)}" title="Delete tag" role="button" aria-label="Delete tag ${esc(t.name)}">×</span>`:''}</button>`).join('');
+  const list=[...items.values()].sort((a,b)=>b.created-a.created).slice(0,8);
+  const open=[...items.values()].filter(i=>i.kind==='task'&&!i.done).length;
+  $('openCount').textContent=open?open+' open task'+(open>1?'s':''):'';
+  $('rcList').innerHTML=list.length?list.map(it=>{const t=tagById(firstTag(it));return`<div class="rc${it.done?' done':''}" data-id="${esc(it.id)}">${it.kind==='task'?`<input type="checkbox" ${it.done?'checked':''} aria-label="Done">`:`<span class="dot" style="background:${esc(t?.color||'#8c857c')}"></span>`}<p dir="auto">${esc(it.text)}</p><small>${ago(it.created)}</small></div>`}).join(''):'<p class="empty">Nothing yet. Type above and press Enter.</p>';
+}
+const ago=ms=>{const m=(Date.now()-ms)/6e4;return m<1?'now':m<60?Math.floor(m)+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'};
+$('lgList').onclick=e=>{
+  const x=e.target.closest('[data-del]');
+  if(x){e.stopPropagation();if(!x.classList.contains('arm')){x.classList.add('arm');x.textContent='Delete?';setTimeout(()=>{x.classList.remove('arm');x.textContent='×'},3000);return}
+    delTag(x.dataset.del);if(focusTag===x.dataset.del)focusTag=null;needFit=true;render();refreshCap();return}
+  const b=e.target.closest('[data-f]');if(!b)return;focusTag=focusTag===b.dataset.f?null:b.dataset.f;needFit=true;render();
+};
+$('rcList').onclick=e=>{const r=e.target.closest('.rc');if(!r)return;const it=items.get(r.dataset.id);if(!it)return;
+  if(e.target.matches('input')){toggleDone(it);return}
+  if(document.body.classList.contains('bubble'))setMode('map');openDet(it.id)};
+function toggleDone(it){it.done=!it.done;it.doneAt=it.done?Date.now():null;saveItem(it);render()}
+
+/* ---------- mind map ---------- */
+const svg=$('map'),world=$('world');let view={x:0,y:0,k:1},needFit=true;
+function filtered(){
+  const q=query.toLowerCase(),since=spanDays?Date.now()-spanDays*864e5:0;
+  return[...items.values()].filter(it=>{
+    if(since&&it.created<since)return false;
+    if(show==='idea'&&it.kind!=='idea')return false;
+    if(show==='open'&&(it.kind!=='task'||it.done))return false;
+    if(show==='done'&&!(it.kind==='task'&&it.done))return false;
+    if(q&&!it.text.toLowerCase().includes(q))return false;
+    if(focusTag&&(firstTag(it)||'none')!==focusTag)return false;
+    return true}).sort((a,b)=>a.created-b.created);
+}
+const P=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r];
+function drawMap(){
+  const list=filtered();
+  const all=[...items.values()];
+  const open=all.filter(i=>i.kind==='task'&&!i.done).length,done=all.filter(i=>i.kind==='task'&&i.done).length;
+  $('stats').textContent=`${all.filter(i=>i.kind==='idea').length} ideas · ${open} open · ${done} done`;
+  const groups=tagsAll().map(t=>({t,its:[]}));const none={t:{id:'none',name:'Unsorted',color:'#8c857c'},its:[]};
+  for(const it of list){const f=firstTag(it);(f?groups.find(g=>g.t.id===f):none).its.push(it)}
+  let G=groups.filter(g=>g.its.length||(!focusTag&&!query&&show==='all'&&!spanDays));
+  if(none.its.length)G.push(none);
+  if(focusTag)G=G.filter(g=>g.t.id===focusTag);
+  $('mapEmpty').hidden=!!list.length;
+  $('mapEmpty').textContent=items.size?'Nothing matches these filters.':'Your map grows here. Drop an idea, pick a tag, and it branches out.';
+  const total=G.reduce((s,g)=>s+Math.max(1,g.its.length)+.8,0)||1;
+  const R1=Math.max(150,90+G.length*18);
+  let a0=-Math.PI/2,out=[],links=[],tagPos={};
+  for(const g of G){
+    const span=(Math.max(1,g.its.length)+.8)/total*Math.PI*2,mid=a0+span/2;
+    const[tx,ty]=G.length===1?[0,-R1]:P(mid,R1);tagPos[g.t.id]=[tx,ty];
+    links.push(`<path class="ln main" stroke="${esc(g.t.color)}" d="M0 0 Q${P(mid,R1*.5).join(' ')} ${tx} ${ty}"/>`);
+    const n=g.its.length,R2=R1+150,lanes=Math.max(1,Math.min(4,Math.ceil(n*30/(span*R2*.9))));
+    g.its.forEach((it,j)=>{
+      const a=G.length===1?(-Math.PI/2-Math.PI*.85+(j+.5)/n*Math.PI*1.7):a0+span*(j+.5)/n;
+      const r=R2+(j%lanes)*120;const[x,y]=P(a,r);
+      links.push(`<path class="ln" stroke="${esc(g.t.color)}" d="M${tx} ${ty} Q${P(a,(R1+r)/2).join(' ')} ${x} ${y}"/>`);
+      for(const other of it.tags||[])if(other!==g.t.id&&tagById(other))links.push({x,y,o:other});
+      const label=it.text.replace(/\s+/g,' '),short=label.length>30?label.slice(0,29)+'…':label;
+      const w=Math.min(250,short.length*7+32),right=Math.cos(a)>=-0.15,bx=right?-11:-w+11;
+      const c=esc(g.t.color);
+      const mark=it.kind==='idea'?`<circle r="5" fill="${c}"/>`:it.done?`<rect x="-6" y="-6" width="12" height="12" rx="3" fill="${c}"/><path d="M-3 0 -0.8 2.4 3.4-2.6" stroke="#fff" stroke-width="1.8" fill="none"/>`:`<rect x="-5" y="-5" width="10" height="10" rx="3" fill="none" stroke="${c}" stroke-width="1.8"/>`;
+      out.push(`<g class="leaf${it.done?' done':''}${openId===it.id?' sel':''}" data-id="${esc(it.id)}" style="--c:${c}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><title>${esc(it.text)}</title><rect class="bg" x="${bx}" y="-15" width="${w}" height="30" rx="10"/>${mark}<text x="${right?bx+22:bx+w-22}" y="4.5" font-size="13" text-anchor="${right?'start':'end'}">${esc(short)}</text></g>`);
+    });
+    a0+=span;
+  }
+  const xl=links.filter(l=>typeof l!=='string').map(l=>{const p=tagPos[l.o];if(!p)return'';const t=tagById(l.o);return`<path class="xl" stroke="${esc(t.color)}" d="M${l.x} ${l.y} L${p[0]} ${p[1]}"/>`}).join('');
+  const tagsSvg=G.map(g=>{const[x,y]=tagPos[g.t.id];const nm=g.t.name.length>14?g.t.name.slice(0,13)+'…':g.t.name,w=nm.length*7.6+54;
+    return`<g class="tagnode" data-f="${esc(g.t.id)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><rect x="${-w/2}" y="-18" width="${w}" height="36" rx="18" fill="${esc(g.t.color)}" filter="url(#glow)"/><text x="${-w/2+16}" y="4.5" font-size="13" font-weight="600" style="fill:#fff">${esc(nm)}</text><rect x="${w/2-32}" y="-10" width="22" height="20" rx="7" style="fill:#ffffff33"/><text x="${w/2-21}" y="4" text-anchor="middle" font-size="11.5" font-weight="600" style="fill:#fff">${g.its.length}</text></g>`}).join('');
+  const center=`<g><circle r="62" fill="#ff5b2e" opacity=".12"/><circle r="50" fill="url(#orb)" filter="url(#glow)"/><text text-anchor="middle" y="-1" font-size="14" font-weight="600" style="fill:#fff">${focusTag?'Focus':'My mind'}</text><text text-anchor="middle" y="16" font-size="11.5" style="fill:#fff;opacity:.8">${list.length} item${list.length===1?'':'s'}</text></g>`;
+  world.innerHTML=xl+links.filter(l=>typeof l==='string').join('')+center+tagsSvg+out.join('');
+  const sig=list.length+'|'+G.length;if(sig!==drawMap.sig){drawMap.sig=sig;needFit=true}
+  if(needFit){needFit=false;fit()}else applyView();
+  if(!drawMap.done&&list.length){drawMap.done=1;world.classList.add('intro');setTimeout(()=>world.classList.remove('intro'),900)}
+}
+function applyView(){world.setAttribute('transform',`translate(${view.x} ${view.y}) scale(${view.k})`)}
+function fit(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  world.classList.remove('intro');
+  let b;try{b=world.getBBox()}catch{return}
+  if(!b.width){view={x:W/2,y:H/2,k:1};applyView();return}
+  const top=70,bot=50,h=H-top-bot;
+  const k=Math.min(1.3,Math.min(W/(b.width+60),h/(b.height+40)));
+  view={k,x:W/2-(b.x+b.width/2)*k,y:top+h/2-(b.y+b.height/2)*k};applyView();
+}
+function zoomAt(f,cx,cy){const k=Math.max(.2,Math.min(3,view.k*f));view.x=cx-(cx-view.x)*k/view.k;view.y=cy-(cy-view.y)*k/view.k;view.k=k;applyView()}
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+let drag=null;
+svg.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y,moved:false};svg.setPointerCapture(e.pointerId)};
+svg.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;svg.classList.add('pan')}if(drag.moved){view.x=drag.vx+dx;view.y=drag.vy+dy;applyView()}};
+svg.onpointerup=e=>{svg.classList.remove('pan');const d=drag;drag=null;if(!d||d.moved)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const leaf=el?.closest?.('.leaf'),tn=el?.closest?.('.tagnode');
+  if(leaf)openDet(leaf.dataset.id);else if(tn){focusTag=focusTag===tn.dataset.f?null:tn.dataset.f;needFit=true;render()}else if(openId){openId=null;$('det').hidden=true;render()}};
+$('zin').onclick=()=>zoomAt(1.25,svg.clientWidth/2,svg.clientHeight/2);
+$('zout').onclick=()=>zoomAt(.8,svg.clientWidth/2,svg.clientHeight/2);
+$('zfit').onclick=fit;
+const segSet=(id,v)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on',b.dataset.v===String(v)));
+$('show').onclick=e=>{const b=e.target.closest('button');if(!b)return;show=b.dataset.v;segSet('show',show);needFit=true;render()};
+$('span').onclick=e=>{const b=e.target.closest('button');if(!b)return;spanDays=+b.dataset.v;segSet('span',spanDays);needFit=true;render()};
+let qT;$('q').oninput=e=>{clearTimeout(qT);qT=setTimeout(()=>{query=e.target.value.trim();needFit=true;render()},150)};
+new ResizeObserver(()=>{if(!document.body.classList.contains('bubble'))fit()}).observe(svg);
+
+/* ---------- detail panel ---------- */
+function openDet(id){
+  const it=items.get(id);if(!it)return;openId=id;const d=$('det');d.hidden=false;
+  const ts=new Set(it.tags||[]);
+  d.innerHTML=`<textarea id="dTxt" dir="auto" aria-label="Edit text">${esc(it.text)}</textarea>
+  <div class="row"><div class="seg" id="dKind"><button data-k="idea" class="${it.kind==='idea'?'on':''}">Idea</button><button data-k="task" class="${it.kind==='task'?'on':''}">Task</button></div></div>
+  ${it.kind==='task'?`<label><input type="checkbox" id="dDone" ${it.done?'checked':''}> Done${it.doneAt?' · '+new Date(it.doneAt).toLocaleDateString():''}</label>`:''}
+  <div class="pills" id="dTags">${tagsAll().map(t=>`<button class="pill${ts.has(t.id)?' on':''}" data-t="${esc(t.id)}" style="--c:${esc(t.color)}"><i></i>${esc(t.name)}</button>`).join('')}</div>
+  <div class="meta">Added ${new Date(it.created).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}</div>
+  <div class="acts"><button class="btn2 warn" id="dDel">Delete</button><button class="btn2" id="dClose">Close</button></div>`;
+  let t;$('dTxt').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{const v=e.target.value.trim();if(v){it.text=v;saveItem(it);drawMap();renderSide()}},400)};
+  $('dKind').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.k===it.kind)return;it.kind=b.dataset.k;if(it.kind==='idea'){it.done=false;it.doneAt=null}saveItem(it);render();openDet(id)};
+  $('dDone')&&($('dDone').onchange=()=>{toggleDone(it);openDet(id)});
+  $('dTags').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const s=new Set(it.tags||[]);s.has(b.dataset.t)?s.delete(b.dataset.t):s.add(b.dataset.t);it.tags=[...s];saveItem(it);render();openDet(id)};
+  $('dDel').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Click again to delete';return}delItem(id);openId=null;d.hidden=true;render()};
+  $('dClose').onclick=()=>{openId=null;d.hidden=true;render()};
+  drawMap();
+}
+
+function render(){renderSide();if(!document.body.classList.contains('bubble'))drawMap();if(openId&&!items.has(openId)){openId=null;$('det').hidden=true}}
+segSet('show','all');segSet('span',0);refreshCap();render();
+
+/* ---------- desktop app: floating bubble, hotkey, tray ---------- */
+let desk=null;
+const OPTS={frame:false,alwaysOnTop:true,resizable:true,hasShadow:true,minWidth:340,minHeight:230};
+function drawIcon(size,tile=true){
+  const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d'),s=size/256;
+  if(tile){g.fillStyle='#c8371e';g.beginPath();g.roundRect(0,0,size,size,56*s);g.fill()}
+  g.strokeStyle='#fff';g.fillStyle='#fff';g.lineWidth=12*s;g.lineCap='round';
+  const n=[[64,70],[192,70],[64,186],[192,186]];
+  for(const[x,y]of n){g.beginPath();g.moveTo(128*s,128*s);g.lineTo(x*s,y*s);g.stroke()}
+  g.beginPath();g.arc(128*s,128*s,40*s,0,7);g.fill();
+  for(const[x,y]of n){g.beginPath();g.arc(x*s,y*s,22*s,0,7);g.fill()}
+  return c.toDataURL('image/png');
+}
+async function setMode(m){
+  document.body.className=m;
+  $('backBtn').hidden=m!=='map'||!desk?.window;
+  if(desk?.window){
+    const p=m==='map'?{anchor:'center',width:1180,height:780}:{anchor:'bottom_right',margin:24,width:400,height:330};
+    await desk.window.place(p).catch(()=>{});
+  }
+  if(m==='map'){needFit=true;render()}else{txt.focus()}
+}
+async function float(){
+  try{const cur=await desk.window.getOptions();if(cur.applied.frame===false&&cur.applied.alwaysOnTop===true)return true;
+    const r=await desk.window.setOptions(OPTS);if(r.applied==='next_open')$('toast').textContent='Floating mode starts next time you open the app.';return true}
+  catch(e){console.error(e);return false}
+}
+async function hotkeys(){
+  try{
+    await desk.globalShortcut.register('Alt+Shift+I',async()=>{await desk.window.show();await setMode('bubble');txt.focus()});
+    await desk.globalShortcut.register('Alt+Shift+M',async()=>{await desk.window.show();setMode('map')});
+  }catch(e){console.error(e)}
+}
+async function tray(){
+  try{await desk.tray.set({icon:drawIcon(64),iconIsTemplate:false,title:'Idea Drop',toolTip:'Alt+Shift+I to capture · Alt+Shift+M for the map',
+    menu:[{label:'Quick capture',click:async()=>{await desk.window.show();setMode('bubble')}},{label:'Open mind map',click:async()=>{await desk.window.show();setMode('map')}}]})}catch(e){console.error(e)}
+}
+async function applyGranted(st){
+  if(st.shortcuts==='granted')await hotkeys();
+  if(st['menu-bar']==='granted')await tray();
+  if(st.overlay==='granted')await float();
+  const need=['overlay','shortcuts','menu-bar'].filter(k=>st[k]==='prompt');
+  const denied=['overlay','shortcuts','menu-bar'].filter(k=>st[k]==='denied');
+  const pb=$('pinBtn');pb.hidden=!need.length&&!denied.length;
+  pb.textContent=need.length?'Make it float':'Permissions';
+  return{need,denied};
+}
+(async()=>{
+  desk=await claude.use('desktop');
+  if(!desk?.window){                          // browser / chat panel: offer install
+    const st=await desk?.install?.state?.().catch(()=>'unavailable');
+    const bar=$('bar'),b=$('barBtn');bar.hidden=false;
+    if(st==='available'||(st==='installed'&&desk.install.open)){
+      b.hidden=false;b.textContent=st==='installed'?'Open app':'Install as app';
+      b.onclick=async()=>{const r=await desk.install[st==='installed'?'open':'request']().catch(()=>'failed');if(r==='installed')$('barTxt').textContent='Installed. Open Idea Drop from your apps, then click “Make it float”.'};
+    }else $('barTxt').textContent='Works here too. To get the floating Windows widget, open this page in the Claude desktop app and choose Install as app.';
+    return;
+  }
+  desk.app.dock.setIcon(drawIcon(256)).catch(()=>{});
+  ['mapBtn','hideBtn'].forEach(id=>$(id).hidden=false);
+  await setMode('bubble');
+  $('pinBtn').onclick=async()=>{
+    try{
+      const cur=await desk.permissions.state();
+      if(['overlay','shortcuts','menu-bar'].some(k=>cur[k]==='prompt')){const r=await desk.permissions.request(['overlay','shortcuts','menu-bar']);const {denied}=await applyGranted(r);if(denied.length)$('toast').textContent='Some options were declined. Click Permissions to change that.'}
+      else await desk.permissions.manage().then(async()=>applyGranted(await desk.permissions.state()));
+    }catch(e){$('toast').textContent='Could not change permissions: '+e.message}
+  };
+  $('mapBtn').onclick=()=>setMode('map');
+  $('backBtn').onclick=()=>setMode('bubble');
+  $('hideBtn').onclick=()=>desk.window.hide().catch(()=>{});
+  const USED=['overlay','shortcuts','menu-bar'];
+  let st=await desk.permissions.state().catch(()=>({}));
+  if(USED.some(k=>st[k]==='unavailable')){await new Promise(r=>setTimeout(r,3000));st=await desk.permissions.state().catch(()=>st)}
+  await applyGranted(st);
+})();
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(!$('det').hidden){openId=null;$('det').hidden=true;render()}else if(desk?.window&&document.body.classList.contains('map'))setMode('bubble')}
+});
+}
+</script>
+</body>
+</html>

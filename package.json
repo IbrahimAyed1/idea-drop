@@ -1,0 +1,79 @@
+{
+  "name": "idea-drop",
+  "productName": "Idea Drop",
+  "version": "1.0.0",
+  "description": "A floating, always-on-top widget for capturing random ideas and tasks, with auto-tagging and a mind map view.",
+  "main": "electron/main.js",
+  "author": "Ibrahim Ayed (https://ibrahimayed.com)",
+  "license": "MIT",
+  "homepage": "https://github.com/IbrahimAyed1/idea-drop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/IbrahimAyed1/idea-drop.git"
+  },
+  "keywords": [
+    "electron",
+    "productivity",
+    "notes",
+    "mind-map",
+    "windows",
+    "widget",
+    "quick-capture"
+  ],
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:zip": "electron-builder --win zip --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.ibrahimayed.ideadrop",
+    "productName": "Idea Drop",
+    "files": [
+      "electron/**",
+      "src/**",
+      "build/icon-256.png",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Idea-Drop-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Idea-Drop-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "IbrahimAyed1",
+        "repo": "idea-drop"
+      }
+    ]
+  }
+}
