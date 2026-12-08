@@ -103,12 +103,13 @@ function buildTrayMenu(labels = []) {
   return Menu.buildFromTemplate([
     ...items,
     { type: 'separator' },
-    {
+    // Store (MSIX) builds can't register login items this way; Windows manages startup apps there.
+    ...(process.windowsStore ? [] : [{
       label: 'Start with Windows',
       type: 'checkbox',
       checked: app.getLoginItemSettings().openAtLogin,
       click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
-    },
+    }]),
     { label: 'Show Dropy', click: showWindow },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },

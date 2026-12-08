@@ -23,7 +23,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win",
-    "dist:zip": "electron-builder --win zip --x64"
+    "dist:zip": "electron-builder --win zip --x64",
+    "dist:store": "electron-builder --win appx --x64"
   },
   "devDependencies": {
     "electron": "^45.6.1",
@@ -74,6 +75,19 @@
         "owner": "IbrahimAyed1",
         "repo": "idea-drop"
       }
-    ]
+    ],
+    "appx": {
+      "identityName": "IbrahimAyed.Dropy",
+      "publisher": "CN=6647CA2E-976C-441E-B0D7-CC64F40FB1D7",
+      "publisherDisplayName": "Ibrahim Ayed",
+      "applicationId": "Dropy",
+      "displayName": "Dropy",
+      "backgroundColor": "#FF5B2E",
+      "languages": [
+        "en-US",
+        "ar"
+      ],
+      "artifactName": "Dropy-${version}-store.${ext}"
+    }
   }
 }
