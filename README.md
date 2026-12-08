@@ -98,6 +98,10 @@ Data is stored in the app's local storage (`%APPDATA%/Dropy`).
 
 Contributions are welcome — open an issue or a pull request.
 
+## Privacy
+
+Dropy keeps everything on your PC and sends nothing anywhere. See [PRIVACY.md](PRIVACY.md).
+
 ## License
 
 [MIT](LICENSE) © Ibrahim Ayed. The Geist font is licensed under the [SIL Open Font License 1.1](src/fonts/OFL-Geist.txt).
