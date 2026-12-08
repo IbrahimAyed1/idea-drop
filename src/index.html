@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Idea Drop</title>
+<title>Dropy</title>
 <meta name="claude:search" content="A floating quick-capture widget for random ideas and tasks with a sleek dark glass look. Type a thought, tap glowing tag chips (or type #tag) to file it, and the app suggests a category as you type. A mind map on a dotted canvas lays every idea and task out around glowing tag capsules, with done tasks checked off. Like a sticky-note inbox plus a radial mind map, installable as an always-on-top desktop app.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
 <style>@font-face{font-family:Geist;src:url(fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}</style>
@@ -89,7 +89,7 @@ body.bubble #txt{flex:1;max-height:none}
 <aside id="side">
   <section id="cap" class="card">
     <header class="drag">
-      <span class="logo" aria-hidden="true"></span><b>Idea Drop</b>
+      <span class="logo" aria-hidden="true"></span><b>Dropy</b>
       <span class="grow"></span>
       <button id="pinBtn" class="ic" hidden title="Allow floating on top, a hotkey and a tray icon">Make it float</button>
       <button id="mapBtn" class="ic" hidden title="Open mind map (Alt+Shift+M)" aria-label="Open mind map">
@@ -513,7 +513,7 @@ async function hotkeys(){
   }catch(e){console.error(e)}
 }
 async function tray(){
-  try{await desk.tray.set({icon:drawIcon(64),iconIsTemplate:false,title:'Idea Drop',toolTip:'Alt+Shift+I to capture · Alt+Shift+M for the map',
+  try{await desk.tray.set({icon:drawIcon(64),iconIsTemplate:false,title:'Dropy',toolTip:'Alt+Shift+I to capture · Alt+Shift+M for the map',
     menu:[{label:'Quick capture',click:async()=>{await desk.window.show();setMode('bubble')}},{label:'Open mind map',click:async()=>{await desk.window.show();setMode('map')}}]})}catch(e){console.error(e)}
 }
 async function applyGranted(st){
@@ -533,7 +533,7 @@ async function applyGranted(st){
     const bar=$('bar'),b=$('barBtn');bar.hidden=false;
     if(st==='available'||(st==='installed'&&desk.install.open)){
       b.hidden=false;b.textContent=st==='installed'?'Open app':'Install as app';
-      b.onclick=async()=>{const r=await desk.install[st==='installed'?'open':'request']().catch(()=>'failed');if(r==='installed')$('barTxt').textContent='Installed. Open Idea Drop from your apps, then click “Make it float”.'};
+      b.onclick=async()=>{const r=await desk.install[st==='installed'?'open':'request']().catch(()=>'failed');if(r==='installed')$('barTxt').textContent='Installed. Open Dropy from your apps, then click “Make it float”.'};
     }else $('barTxt').textContent='Works here too. To get the floating Windows widget, open this page in the Claude desktop app and choose Install as app.';
     return;
   }

@@ -64,7 +64,7 @@ const desktop = {
       const menu = opts.menu || [];
       trayHandlers = menu.map((m) => m.click);
       return ipcRenderer.invoke('tray:set', {
-        toolTip: opts.toolTip || opts.title || 'Idea Drop',
+        toolTip: opts.toolTip || opts.title || 'Dropy',
         labels: menu.map((m) => m.label || ''),
       });
     },

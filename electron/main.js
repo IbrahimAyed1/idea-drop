@@ -34,7 +34,7 @@ function createWindow() {
     show: false,
     backgroundColor: '#f3f4f8',
     icon: ICON,
-    title: 'Idea Drop',
+    title: 'Dropy',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -109,7 +109,7 @@ function buildTrayMenu(labels = []) {
       checked: app.getLoginItemSettings().openAtLogin,
       click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
     },
-    { label: 'Show Idea Drop', click: showWindow },
+    { label: 'Show Dropy', click: showWindow },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]);
@@ -147,7 +147,7 @@ function registerIpc() {
 }
 
 app.whenReady().then(() => {
-  app.setAppUserModelId('com.ibrahimayed.ideadrop');
+  app.setAppUserModelId('com.ibrahimayed.dropy');
   registerIpc();
   createWindow();
 });
